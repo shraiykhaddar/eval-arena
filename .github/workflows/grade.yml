@@ -1,0 +1,60 @@
+name: grade
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: grade-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  grade:
+    if: contains(github.event.issue.labels.*.name, 'submission')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Write issue body
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: printf '%s' "$ISSUE_BODY" > /tmp/submission.md
+
+      - name: Grade
+        id: grade
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          uv run eval-arena grade /tmp/submission.md \
+            --author "${{ github.event.issue.user.login }}" \
+            --report /tmp/report.md
+
+      - name: Comment the report
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f /tmp/report.md ]; then
+            gh issue comment "${{ github.event.issue.number }}" --body-file /tmp/report.md
+          else
+            gh issue comment "${{ github.event.issue.number }}" \
+              --body "Could not grade this submission. Check the task id and that the answer section is filled in, then edit the issue to retry."
+          fi
+
+      - name: Publish leaderboard
+        if: steps.grade.outcome == 'success'
+        run: |
+          git config user.name  "eval-arena[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/leaderboard.json web/leaderboard.svg
+          git diff --staged --quiet || git commit -m "leaderboard: run #${{ github.event.issue.number }}"
+          git push

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>eval-arena — leaderboard</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--ink:#e6edf3;--muted:#7d8590;--ok:#2ea043;--mid:#d29922;--bad:#f85149;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;}
+  .wrap{max-width:900px;margin:0 auto;padding:56px 20px 80px;}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-.5px;}
+  .sub{color:var(--muted);margin:0 0 28px;font-size:14px;}
+  .sub a{color:var(--ink);}
+  .bar{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;}
+  .bar button{
+    background:var(--panel);color:var(--ink);border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;
+  }
+  .bar button[aria-pressed="true"]{border-color:var(--ok);color:var(--ok);}
+  table{width:100%;border-collapse:collapse;}
+  th{
+    text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:1px;
+    color:var(--muted);font-weight:600;padding:0 10px 10px;border-bottom:1px solid var(--line);
+  }
+  th[role="button"]{cursor:pointer;user-select:none;}
+  td{padding:11px 10px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:middle;}
+  tr:hover td{background:var(--panel);}
+  .rank{color:var(--muted);width:34px;}
+  .task{color:var(--muted);font-size:12.5px;}
+  .meter{width:160px;height:8px;border-radius:4px;background:var(--line);overflow:hidden;}
+  .meter span{display:block;height:100%;border-radius:4px;}
+  .pct{text-align:right;width:62px;}
+  .empty{color:var(--muted);padding:40px 10px;text-align:center;}
+  footer{margin-top:40px;color:var(--muted);font-size:12.5px;}
+  footer a{color:var(--muted);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>eval-arena</h1>
+  <p class="sub">
+    Deterministic checks 70% · rubric judge 30% · any failed check caps the total at 69%.
+    <a href="https://github.com/shraiykhaddar/eval-arena/issues/new?template=submit.yml">Submit a run →</a>
+  </p>
+
+  <div class="bar" id="filters"></div>
+
+  <table>
+    <thead>
+      <tr>
+        <th class="rank">#</th>
+        <th role="button" data-sort="model">model</th>
+        <th role="button" data-sort="task_id">task</th>
+        <th>score</th>
+        <th class="pct" role="button" data-sort="total">total</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <footer>
+    Built by <a href="https://github.com/shraiykhaddar">Shraiy Khaddar</a> ·
+    <a href="https://github.com/shraiykhaddar/eval-arena">source</a>
+  </footer>
+</div>
+
+<script>
+const state = { entries: [], task: "all", sort: "total", dir: -1 };
+
+const colour = v => v >= 0.7 ? "var(--ok)" : v >= 0.4 ? "var(--mid)" : "var(--bad)";
+
+function visible() {
+  const rows = state.task === "all"
+    ? state.entries
+    : state.entries.filter(e => e.task_id === state.task);
+  const key = state.sort;
+  return [...rows].sort((a, b) => {
+    const x = a[key], y = b[key];
+    const cmp = typeof x === "number" ? x - y : String(x).localeCompare(String(y));
+    return cmp * state.dir;
+  });
+}
+
+function renderFilters() {
+  const tasks = ["all", ...new Set(state.entries.map(e => e.task_id))];
+  document.getElementById("filters").innerHTML = tasks.map(t =>
+    `<button data-task="${t}" aria-pressed="${t === state.task}">${t}</button>`
+  ).join("");
+}
+
+function renderRows() {
+  const rows = visible();
+  const body = document.getElementById("rows");
+  if (!rows.length) {
+    body.innerHTML = `<tr><td colspan="5" class="empty">No submissions yet — open an issue to play.</td></tr>`;
+    return;
+  }
+  body.innerHTML = rows.map((e, i) => `
+    <tr>
+      <td class="rank">${i + 1}</td>
+      <td>${e.model}</td>
+      <td class="task">${e.task_id}</td>
+      <td><div class="meter"><span style="width:${(e.total * 100).toFixed(0)}%;background:${colour(e.total)}"></span></div></td>
+      <td class="pct">${(e.total * 100).toFixed(0)}%</td>
+    </tr>`).join("");
+}
+
+function render() { renderFilters(); renderRows(); }
+
+document.addEventListener("click", event => {
+  const filter = event.target.closest("[data-task]");
+  if (filter) { state.task = filter.dataset.task; return render(); }
+  const header = event.target.closest("[data-sort]");
+  if (header) {
+    const key = header.dataset.sort;
+    state.dir = state.sort === key ? -state.dir : (key === "total" ? -1 : 1);
+    state.sort = key;
+    renderRows();
+  }
+});
+
+fetch("leaderboard.json")
+  .then(r => r.ok ? r.json() : [])
+  .catch(() => [])
+  .then(data => { state.entries = data; render(); });
+</script>
+</body>
+</html>

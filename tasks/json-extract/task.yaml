@@ -1,0 +1,55 @@
+id: json-extract
+title: Extract structured data from a messy invoice line
+difficulty: 2
+prompt: |
+  Return ONLY a JSON object for this invoice line, with no prose and no code fence:
+
+      "INV-2291 | 3 x Widget-B @ 45.50 EUR | due 2026-01-14 | PAID"
+
+  Required shape:
+    {"invoice": str, "qty": int, "unit_price": float,
+     "currency": str, "due": "YYYY-MM-DD", "paid": bool}
+
+checks:
+  - kind: json_path
+    path: invoice
+    expected: INV-2291
+    weight: 2
+    description: invoice number is INV-2291
+  - kind: json_path
+    path: qty
+    expected: "3"
+    weight: 1
+    description: qty is 3
+  - kind: json_path
+    path: unit_price
+    expected: "45.5"
+    weight: 2
+    description: unit_price is 45.5
+  - kind: json_path
+    path: currency
+    expected: EUR
+    weight: 1
+    description: currency is EUR
+  - kind: json_path
+    path: due
+    expected: "2026-01-14"
+    weight: 1
+    description: due date is ISO formatted
+  - kind: json_path
+    path: paid
+    expected: "True"
+    weight: 1
+    description: paid is boolean true
+
+rubric:
+  - name: strict_format
+    weight: 2
+    guidance: >
+      Output is a single JSON object and nothing else. Any prose, explanation
+      or markdown fence scores 0.
+  - name: type_fidelity
+    weight: 1
+    guidance: >
+      qty is a JSON number, unit_price is a JSON number, paid is a JSON
+      boolean. Strings where numbers belong score 0.

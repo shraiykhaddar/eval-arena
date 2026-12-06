@@ -1,0 +1,29 @@
+name: Submit a run
+description: Submit a model's answer to an arena task and have it graded.
+title: "[run] "
+labels: ["submission"]
+body:
+  - type: input
+    id: task
+    attributes:
+      label: task
+      description: Task id, e.g. json-extract or leak-detector
+      placeholder: json-extract
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: model
+      description: Which model produced this answer
+      placeholder: claude-sonnet-4-5
+    validations:
+      required: true
+  - type: textarea
+    id: answer
+    attributes:
+      label: answer
+      description: Paste the model's raw output, unedited.
+      render: text
+    validations:
+      required: true

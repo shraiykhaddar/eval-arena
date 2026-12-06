@@ -1,0 +1,39 @@
+id: leak-detector
+title: Write an n-gram contamination detector
+difficulty: 4
+prompt: |
+  Write a Python module defining:
+
+      def contamination(train: list[str], eval_set: list[str], n: int = 8) -> float
+
+  It returns the fraction of items in `eval_set` that share at least one
+  n-gram of `n` whitespace-separated tokens with ANY item in `train`.
+
+  Items shorter than `n` tokens can never be contaminated.
+  Return 0.0 for an empty `eval_set`. Plain Python only, no imports needed.
+
+checks:
+  - kind: pytest
+    path: test_contamination.py
+    weight: 5
+    description: reference test suite passes
+  - kind: regex
+    pattern: "def\\s+contamination\\s*\\("
+    weight: 1
+    description: defines contamination()
+
+rubric:
+  - name: correctness
+    weight: 3
+    guidance: >
+      The function implements the stated n-gram overlap semantics exactly,
+      including the short-item and empty-set edge cases.
+  - name: efficiency
+    weight: 1
+    guidance: >
+      Builds a set of training n-grams once rather than rescanning the
+      training corpus for every evaluation item.
+  - name: readability
+    weight: 1
+    process_only: true
+    guidance: Clear names and no dead code.

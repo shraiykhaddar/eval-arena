@@ -1,0 +1,18 @@
+[
+  {
+    "task_id": "json-extract",
+    "model": "claude-sonnet-4-5",
+    "author": "shraiykhaddar",
+    "total": 1.0,
+    "checks_passed": 6,
+    "checks_total": 6
+  },
+  {
+    "task_id": "json-extract",
+    "model": "gpt-oss-20b",
+    "author": "octocat",
+    "total": 0.875,
+    "checks_passed": 5,
+    "checks_total": 6
+  }
+]
