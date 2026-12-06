@@ -55,6 +55,6 @@ jobs:
         run: |
           git config user.name  "eval-arena[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add web/leaderboard.json web/leaderboard.svg
+          git add docs/leaderboard.json docs/leaderboard.svg
           git diff --staged --quiet || git commit -m "leaderboard: run #${{ github.event.issue.number }}"
           git push

@@ -13,8 +13,8 @@ from .models import Submission
 
 ROOT = Path(__file__).resolve().parents[2]
 TASKS_DIR = ROOT / "tasks"
-DATA_FILE = ROOT / "web" / "leaderboard.json"
-SVG_FILE = ROOT / "web" / "leaderboard.svg"
+DATA_FILE = ROOT / "docs" / "leaderboard.json"
+SVG_FILE = ROOT / "docs" / "leaderboard.svg"
 
 FIELD_PATTERN = re.compile(r"^###\s+(task|model)\s*\n+(.+?)\s*$", re.MULTILINE | re.IGNORECASE)
 ANSWER_PATTERN = re.compile(r"^###\s+answer\s*\n+(.*)", re.MULTILINE | re.IGNORECASE | re.DOTALL)

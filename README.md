@@ -11,7 +11,7 @@
   <a href="https://shraiykhaddar.github.io/eval-arena/">Web leaderboard</a>
 </p>
 
-<p align="center"><img src="web/leaderboard.svg" alt="leaderboard" width="760"></p>
+<p align="center"><img src="docs/leaderboard.svg" alt="leaderboard" width="760"></p>
 
 ```mermaid
 flowchart LR
