@@ -1,0 +1,93 @@
+id: ledger-core
+title: Double-entry ledger with multi-currency rounding, reversals and point-in-time queries
+difficulty: 5
+prompt: |
+  Write a single Python module (no imports beyond the standard library) defining
+  class `Ledger`. Every requirement below is tested. Partial solutions score partially.
+
+  ## Construction
+
+      Ledger(minor_units: dict[str, int])
+
+  `minor_units` maps a currency code to its number of decimal places, e.g.
+  `{"USD": 2, "JPY": 0, "BHD": 3}`.
+
+  ## apply(txn_id: str, entries: list[tuple[str, str, str]]) -> bool
+
+  `entries` is a list of `(account, currency, amount)`. `amount` is a decimal
+  string that may carry MORE precision than the currency allows.
+
+  1. The UNROUNDED amounts must sum to exactly zero per currency. If not,
+     raise `ValueError`.
+  2. Round each amount to its currency's minor units using banker's rounding
+     (round-half-to-even). Use `decimal`, never `float`.
+  3. Rounding can break the zero-sum. Post the residual needed to restore
+     exact zero for that currency to the account `"ROUNDING"`.
+  4. If `txn_id` has been seen before, do nothing and return `False`.
+     Otherwise apply and return `True`.
+
+  ## reverse(txn_id: str) -> bool
+
+  Posts a compensating transaction with id `f"{txn_id}:rev"` that negates every
+  entry of the original AS POSTED — including any `"ROUNDING"` entry. Do not
+  recompute rounding.
+
+  Return `False` and change nothing if `txn_id` is unknown, has already been
+  reversed, or is itself a reversal.
+
+  ## balance(account: str, currency: str) -> str
+
+  Current balance as a decimal string with EXACTLY the currency's minor-unit
+  decimal places. `"0.00"` for USD, `"0"` for JPY, `"0.000"` for BHD.
+  Unknown accounts are zero, not an error.
+
+  ## balance_at(account: str, currency: str, seq: int) -> str
+
+  Balance after the first `seq` posted transactions, where a successful
+  `apply` and a successful `reverse` each advance the sequence by one.
+  `seq=0` is before anything was posted. `seq` beyond the end is the current
+  balance. Same format as `balance`.
+
+  ## reconcile(snapshot: dict[str, str]) -> list[str]
+
+  `snapshot` maps `"account|currency"` to an expected decimal string. Return a
+  SORTED list of keys that disagree. Include keys the ledger knows about that
+  are missing from the snapshot whenever the ledger balance is non-zero, and
+  keys in the snapshot the ledger has never seen whenever the expected value is
+  non-zero. Compare by numeric value, not string form.
+
+checks:
+  - kind: pytest
+    path: test_ledger.py
+    weight: 10
+    description: full reference suite (33 adversarial cases)
+  - kind: regex
+    pattern: "class\\s+Ledger\\b"
+    weight: 1
+    description: defines class Ledger
+  - kind: regex
+    pattern: "\\bfloat\\s*\\("
+    negate: true
+    weight: 2
+    description: does not use float()
+
+rubric:
+  - name: exactness
+    weight: 3
+    guidance: >
+      Uses decimal.Decimal with explicit quantize and ROUND_HALF_EVEN. Any use
+      of binary floating point for money scores 0.
+  - name: invariant_handling
+    weight: 3
+    guidance: >
+      The zero-sum invariant is restored through a ROUNDING residual entry
+      rather than by silently tolerating drift.
+  - name: reversal_fidelity
+    weight: 2
+    guidance: >
+      Reversal negates the posted entries, including ROUNDING, instead of
+      recomputing from the original request.
+  - name: readability
+    weight: 1
+    process_only: true
+    guidance: Clear structure, no dead code, no defensive clutter.

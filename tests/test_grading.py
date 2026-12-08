@@ -17,7 +17,7 @@ GOOD_JSON = (
 
 
 def test_tasks_load():
-    assert set(TASKS) == {"json-extract", "leak-detector"}
+    assert set(TASKS) == {"json-extract", "leak-detector", "ledger-core", "scheduler-issues"}
 
 
 def test_correct_json_passes_every_check():

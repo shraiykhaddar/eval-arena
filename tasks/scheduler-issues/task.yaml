@@ -1,0 +1,148 @@
+id: scheduler-issues
+title: Six interlocking bug reports in a dependency-aware job scheduler
+difficulty: 5
+prompt: |
+  Below is a working-but-buggy module and six bug reports filed against it.
+  Fix ALL of them. The reports interact: the obvious fix for one re-breaks
+  another. A regression suite enforces every report at once, plus their
+  interactions.
+
+  Output ONLY the complete corrected module in a single fenced code block.
+  Keep the public interface exactly as-is.
+
+  ## Current source
+
+      STATES = ("PENDING", "RUNNING", "SUCCEEDED", "FAILED", "BLOCKED", "CANCELLED")
+
+      class Scheduler:
+          def __init__(self):
+              self.jobs = {}
+              self.seq = 0
+
+          def submit(self, job_id, *, priority=0, deps=(), max_retries=0):
+              self.seq += 1
+              self.jobs[job_id] = {
+                  "state": "PENDING", "priority": priority, "deps": tuple(deps),
+                  "max_retries": max_retries, "attempts": 0, "seq": self.seq,
+              }
+
+          def _dependents(self, job_id):
+              return [j for j, d in self.jobs.items() if job_id in d["deps"]]
+
+          def _cascade(self, job_id, state):
+              for dep in self._dependents(job_id):
+                  self.jobs[dep]["state"] = state
+                  self._cascade(dep, state)
+
+          def next_ready(self):
+              ready = []
+              for job_id, job in self.jobs.items():
+                  if job["state"] != "PENDING":
+                      continue
+                  if any(self.jobs[d]["state"] == "PENDING" for d in job["deps"]):
+                      continue
+                  ready.append(job_id)
+              if not ready:
+                  return None
+              ready.sort(key=lambda j: (-self.jobs[j]["priority"], j))
+              chosen = ready[0]
+              self.jobs[chosen]["state"] = "RUNNING"
+              self.jobs[chosen]["attempts"] += 1
+              return chosen
+
+          def complete(self, job_id, ok):
+              job = self.jobs[job_id]
+              if ok:
+                  job["state"] = "SUCCEEDED"
+                  return
+              if job["attempts"] <= job["max_retries"]:
+                  job["state"] = "PENDING"
+                  self.seq += 1
+                  job["seq"] = self.seq
+                  return
+              job["state"] = "FAILED"
+              self._cascade(job_id, "FAILED")
+
+          def cancel(self, job_id):
+              self.jobs[job_id]["state"] = "CANCELLED"
+
+          def state(self, job_id):
+              return self.jobs[job_id]["state"]
+
+          def stats(self):
+              return {
+                  "submitted": self.seq,
+                  "attempts": sum(j["attempts"] for j in self.jobs.values()),
+                  "succeeded": sum(1 for j in self.jobs.values() if j["state"] == "SUCCEEDED"),
+                  "failed": sum(1 for j in self.jobs.values() if j["state"] == "FAILED"),
+                  "blocked": sum(1 for j in self.jobs.values() if j["state"] == "BLOCKED"),
+                  "cancelled": sum(1 for j in self.jobs.values() if j["state"] == "CANCELLED"),
+              }
+
+  ## Bug reports
+
+  **#1 — Jobs start before their dependencies succeed.**
+  `next_ready` only skips a job when a dependency is still `PENDING`. A job
+  whose dependency is `RUNNING` is wrongly treated as ready. A job is ready
+  only when every dependency is `SUCCEEDED`.
+
+  **#2 — Cancelling a job leaves its dependents runnable.**
+  `cancel` marks only the named job. Every transitive dependent must also
+  become `CANCELLED`. Jobs already in a terminal state (`SUCCEEDED`, `FAILED`,
+  `CANCELLED`) must not be touched by the cascade.
+
+  **#3 — Retries starve higher-priority work.**
+  On retry, `complete` assigns a fresh `seq`, so the job loses its place.
+  A retried job must keep its ORIGINAL submission order.
+
+  **#4 — Ties are broken alphabetically instead of by submission order.**
+  `next_ready` sorts equal-priority jobs by `job_id`. Equal priority must be
+  broken by original submission order (FIFO).
+
+  **#5 — A failed job's dependents are reported as failed.**
+  They did not fail; they can never run. Transitive dependents of a `FAILED`
+  job must become `BLOCKED`, not `FAILED`. Terminal jobs are not touched.
+
+  **#6 — `stats()["submitted"]` counts retries as new submissions.**
+  It reports `self.seq`, which bug #3's fix also mutates. `submitted` must be
+  the number of distinct jobs submitted.
+
+  ## Notes
+
+  - `complete` is only ever called for a `RUNNING` job.
+  - `attempts` counts starts, so the first run has `attempts == 1`.
+    A job with `max_retries=1` may run at most twice.
+  - A dependency that is `BLOCKED` or `CANCELLED` means the dependent can
+    never become ready, and inherits that same state transitively.
+  - `cancel` on an already-terminal job is a no-op.
+
+checks:
+  - kind: pytest
+    path: test_scheduler.py
+    weight: 10
+    description: regression suite for all six reports plus interactions
+  - kind: regex
+    pattern: "class\\s+Scheduler\\b"
+    weight: 1
+    description: defines class Scheduler
+
+rubric:
+  - name: no_regressions
+    weight: 3
+    guidance: >
+      All six reports fixed simultaneously. Fixing one by reintroducing
+      another scores 0.
+  - name: cascade_correctness
+    weight: 2
+    guidance: >
+      Cancellation and failure cascades use the correct distinct target
+      states and both stop at terminal jobs.
+  - name: ordering_discipline
+    weight: 2
+    guidance: >
+      Readiness ordering is a stable (-priority, original_seq) key that
+      survives retries.
+  - name: minimality
+    weight: 1
+    process_only: true
+    guidance: Fixes are surgical; the public interface is unchanged.

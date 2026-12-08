@@ -7,3 +7,7 @@ dist/
 build/
 *.egg-info/
 .DS_Store
+
+# Reference solutions must never ship: that is answer leakage.
+.reference.py
+tasks/*/.reference.py
