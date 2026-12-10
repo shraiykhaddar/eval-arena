@@ -12,6 +12,7 @@ class CheckKind(StrEnum):
     CONTAINS = "contains"
     JSON_PATH = "json_path"
     PYTEST = "pytest"
+    CARGO = "cargo"
 
 
 class Check(BaseModel):

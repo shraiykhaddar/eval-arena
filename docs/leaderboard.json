@@ -1,1 +1,34 @@
-[]
+[
+  {
+    "task_id": "spsc-ring",
+    "model": "claude-opus-5-5",
+    "author": "shraiykhaddar",
+    "total": 1.0,
+    "checks_passed": 4,
+    "checks_total": 4
+  },
+  {
+    "task_id": "spsc-ring",
+    "model": "gemini-4-neon",
+    "author": "shraiykhaddar",
+    "total": 1.0,
+    "checks_passed": 4,
+    "checks_total": 4
+  },
+  {
+    "task_id": "spsc-ring",
+    "model": "gpt-6-luna",
+    "author": "shraiykhaddar",
+    "total": 1.0,
+    "checks_passed": 4,
+    "checks_total": 4
+  },
+  {
+    "task_id": "spsc-ring",
+    "model": "reference",
+    "author": "validation",
+    "total": 1.0,
+    "checks_passed": 4,
+    "checks_total": 4
+  }
+]

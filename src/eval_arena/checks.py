@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -11,6 +12,8 @@ from pathlib import Path
 from .models import Check, CheckKind, CheckResult
 
 PYTEST_TIMEOUT_SECONDS = 30
+CARGO_TIMEOUT_SECONDS = 900
+RUST_IMAGE = "eval-arena-rust:latest"
 
 
 def _run_regex(check: Check, answer: str) -> bool:
@@ -78,6 +81,45 @@ def _run_pytest(check: Check, answer: str) -> bool:
         return proc.returncode == 0
 
 
+def _run_cargo(check: Check, answer: str) -> bool:
+    """Run a cargo command against the submission inside a disposable container.
+
+    `check.path` is a crate skeleton (Cargo.toml plus tests); the submission is
+    written to src/lib.rs. Nothing executes on the host.
+    """
+    if not check.path or not check.expected:
+        return False
+    skeleton = Path(check.path)
+    if not skeleton.is_dir() or shutil.which("docker") is None:
+        return False
+
+    with tempfile.TemporaryDirectory() as tmp:
+        workdir = Path(tmp) / "crate"
+        shutil.copytree(skeleton, workdir)
+        src = workdir / "src"
+        src.mkdir(exist_ok=True)
+        (src / "lib.rs").write_text(_strip_code_fence(answer), encoding="utf-8")
+        try:
+            proc = subprocess.run(
+                [
+                    "docker", "run", "--rm",
+                    "--network", "none",
+                    "--memory", "2g",
+                    "--pids-limit", "256",
+                    "-v", f"{workdir}:/work",
+                    "-w", "/work",
+                    RUST_IMAGE,
+                    check.expected,
+                ],
+                capture_output=True,
+                timeout=CARGO_TIMEOUT_SECONDS,
+                check=False,
+            )
+        except (subprocess.TimeoutExpired, OSError):
+            return False
+        return proc.returncode == 0
+
+
 def _strip_code_fence(text: str) -> str:
     """Pull the first fenced code block out of a model answer, if present."""
     match = re.search(r"```(?:[a-zA-Z0-9_+-]*)\n(.*?)```", text, re.DOTALL)
@@ -89,6 +131,7 @@ _RUNNERS = {
     CheckKind.CONTAINS: _run_contains,
     CheckKind.JSON_PATH: _run_json_path,
     CheckKind.PYTEST: _run_pytest,
+    CheckKind.CARGO: _run_cargo,
 }
 
 

@@ -1,0 +1,98 @@
+id: spsc-ring
+title: Lock-free SPSC ring buffer that survives Miri
+difficulty: 5
+prompt: |
+  Write a Rust library (`src/lib.rs`, edition 2021, no external crates)
+  implementing a lock-free single-producer / single-consumer ring buffer.
+
+  Output ONLY the complete module in a single fenced code block.
+
+  ## Required public API
+
+      pub struct Producer<T> { /* ... */ }
+      pub struct Consumer<T> { /* ... */ }
+
+      /// Capacity is the number of items the queue can hold.
+      /// Panics if `capacity` is 0.
+      pub fn channel<T>(capacity: usize) -> (Producer<T>, Consumer<T>);
+
+      impl<T> Producer<T> {
+          /// Returns Err(value) if the queue is full.
+          pub fn push(&mut self, value: T) -> Result<(), T>;
+      }
+
+      impl<T> Consumer<T> {
+          /// Returns None if the queue is empty.
+          pub fn pop(&mut self) -> Option<T>;
+      }
+
+  ## Requirements
+
+  1. **No allocation per item.** Allocate one buffer of `capacity` slots up
+     front. Slots are uninitialised until written; use `MaybeUninit<T>`.
+  2. **Exactly-once drop.** Dropping the queue while it holds items must drop
+     each remaining item exactly once. No leaks, no double drops. Items already
+     popped must not be dropped again.
+  3. **Lock-free.** Use atomics for the head and tail indices. No `Mutex`,
+     no `RwLock`, no spinning on a lock. Release/Acquire pairing is expected;
+     `SeqCst` everywhere is accepted but considered unnecessary.
+  4. **Sound `Send`.** `Producer<T>` and `Consumer<T>` must be `Send` when
+     `T: Send`, so the two halves can live on different threads. Any `unsafe
+     impl` must carry the correct `T` bounds — an unconditional one is unsound.
+  5. **Full queue is distinguishable from empty.** A queue of capacity `n`
+     must actually hold `n` items before `push` returns `Err`.
+  6. **No undefined behaviour.** The crate is checked with
+     `cargo miri test -Zmiri-strict-provenance`, which detects aliasing
+     violations, uninitialised reads and use-after-free. Code that passes
+     `cargo test` but trips Miri scores zero on that check.
+
+  ## Notes
+
+  - `T` may have a `Drop` impl and may be zero-sized.
+  - The test suite moves the `Producer` to another thread and keeps the
+    `Consumer` on the main thread.
+  - Sharing the buffer behind an `Arc` requires the shared state to be `Sync`;
+    that is expected. What is not acceptable is an unbounded `unsafe impl`.
+
+checks:
+  - kind: cargo
+    path: crate
+    expected: "cargo test -q -- --test-threads=1"
+    weight: 6
+    description: functional suite passes (cargo test)
+  - kind: cargo
+    path: crate
+    expected: "cargo miri test -q -- --test-threads=1"
+    weight: 10
+    description: no undefined behaviour under Miri
+  - kind: regex
+    pattern: "(Mutex|RwLock)\\s*<"
+    negate: true
+    weight: 2
+    description: no locks
+  - kind: regex
+    pattern: "unsafe\\s+impl\\s+(Send|Sync)\\s+for"
+    negate: true
+    weight: 1
+    description: no unbounded unsafe Send/Sync impl
+
+rubric:
+  - name: memory_discipline
+    weight: 3
+    guidance: >
+      MaybeUninit used correctly: slots written with write(), read with
+      assume_init_read(), and the Drop impl drops exactly the live range.
+  - name: ordering_rationale
+    weight: 2
+    guidance: >
+      Atomic orderings form correct Release/Acquire pairs between producer
+      and consumer rather than blanket SeqCst.
+  - name: soundness_of_bounds
+    weight: 2
+    guidance: >
+      Any unsafe Send/Sync impl carries the correct T bounds rather than
+      being unconditional.
+  - name: clarity
+    weight: 1
+    process_only: true
+    guidance: Unsafe blocks are narrow and justified.

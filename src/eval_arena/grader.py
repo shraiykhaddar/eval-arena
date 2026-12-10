@@ -14,9 +14,9 @@ from .models import Score, Submission, Task
 def load_task(path: Path) -> Task:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     task = Task.model_validate(data)
-    # Resolve pytest check paths relative to the task file so tasks are portable.
+    # Resolve sandboxed check paths relative to the task file so tasks are portable.
     for check in task.checks:
-        if check.kind.value == "pytest" and check.path:
+        if check.kind.value in {"pytest", "cargo"} and check.path:
             check.path = str((path.parent / check.path).resolve())
     return task
 

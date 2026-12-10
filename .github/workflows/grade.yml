@@ -29,6 +29,10 @@ jobs:
           ISSUE_BODY: ${{ github.event.issue.body }}
         run: printf '%s' "$ISSUE_BODY" > /tmp/submission.md
 
+      - name: Build the Rust sandbox
+        if: contains(github.event.issue.body, 'spsc-ring')
+        run: docker build -t eval-arena-rust:latest sandbox/rust
+
       - name: Grade
         id: grade
         env:
